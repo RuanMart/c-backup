@@ -1,0 +1,106 @@
+x-api-common: &api-common
+  image: thiagorigonatti/rinha-2026:1.0.31
+  security_opt: [seccomp=unconfined]
+  volumes: [rinha-sockets:/sockets]
+  networks: [rinha-net]
+  ulimits:
+    nofile: { soft: 65535, hard: 65535 }
+  deploy:
+    resources:
+      limits: { cpus: "0.40", memory: "150MB" }
+  environment: &api-env
+    INDEX_PATH: /app/resources/index.bin
+    MCC_RISK_PATH: /app/resources/mcc_risk.json
+    LISTEN_TCP: "0"
+    UDS_MODE: "666"
+    UNLINK_UDS: "1"
+    IVF_NPROBE: "8"
+    IVF_RETRY_EXTRA: "16"
+    RETRY_ON_BOUNDARY: "1"
+    APPROVE2_EXTRA: "0"
+    APPROVE2_GAP: "0"
+    DENY3_EXTRA: "0"
+    DENY3_GAP: "0"
+    WORKERS: "1"
+    IOURING_QD: "64"
+    ACCEPT_SQES: "1"
+    BACKLOG: "4096"
+    IOURING_SQPOLL: "0"
+    AMOUNT_DIVISOR: "10000"
+    INSTALLMENTS_DIVISOR: "12"
+    TX24H_DIVISOR: "20"
+    KM_DIVISOR: "1000"
+    MERCHANT_AMOUNT_DIVISOR: "10000"
+
+services:
+  tornado:
+    image: thiagorigonatti/rinhalburing:r1
+    container_name: tornado
+    ports: ["9999:9999"]
+    volumes: [rinha-sockets:/sockets]
+    depends_on: [api1, api2]
+    networks: [rinha-net]
+    security_opt: [seccomp=unconfined]
+    ulimits:
+      nofile: { soft: 65535, hard: 65535 }
+    deploy:
+      resources:
+        limits: { cpus: "0.20", memory: "32MB" }
+    environment:
+      RING_ENTRIES: "2048"
+      ACCEPT_BATCH: "1"
+      MAX_CONNS: "4096"
+      BUF_SIZE: "1024"
+      PORT: "9999"
+      LISTEN_ADDR: "0.0.0.0"
+      WORKERS: "1"
+      CQ_ENTRIES: "2048"
+      BACKLOG: "256"
+      SQPOLL: "0"
+      SQPOLL_IDLE_MS: "2000"
+      SQPOLL_CPU: "0"
+      SINGLE_ISSUER: "1"
+      COOP_TASKRUN: "1"
+      DEFER_TASKRUN: "0"
+      SUBMIT_ALL: "1"
+      CLAMP: "1"
+      TCP_NODELAY: "1"
+      TCP_QUICKACK: "1"
+      TCP_KEEPALIVE: "0"
+      SO_REUSEPORT: "1"
+      SO_RCVBUF: "0"
+      SO_SNDBUF: "0"
+      BUSY_POLL_US: "0"
+      TCP_FASTOPEN: "0"
+      TCP_DEFER_ACCEPT_SEC: "0"
+      PRETOUCH_BUFFERS: "1"
+      MAP_POPULATE: "0"
+      HUGE_PAGES: "1"
+      MLOCK_CURRENT: "0"
+      MLOCK_FUTURE: "0"
+      PIN_CPUS: "0"
+      CPU_BASE: "0"
+      CPU_STRIDE: "1"
+      NOFILE: auto
+
+  api1:
+    <<: *api-common
+    container_name: rinha-api1
+    hostname: api1
+    environment:
+      <<: *api-env
+      UDS_PATH: /sockets/api1.sock
+
+  api2:
+    <<: *api-common
+    container_name: rinha-api2
+    hostname: api2
+    environment:
+      <<: *api-env
+      UDS_PATH: /sockets/api2.sock
+
+networks:
+  rinha-net: { driver: bridge }
+
+volumes:
+  rinha-sockets:
